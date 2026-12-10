@@ -4,14 +4,24 @@ Webapplicatie waarmee medewerkers hun roosterwensen indienen, de schoolleider ze
 
 ## Installatie
 
-Nodig: Node.js 20.19 of nieuwer (22 LTS aanbevolen).
+Nodig: Node.js 20.19 of nieuwer (22 LTS aanbevolen) en een Postgres-database. Lokaal kan dat met Docker:
+
+```bash
+docker run -d --name roosterwensen-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
+docker exec roosterwensen-db createdb -U postgres roosterwensen
+docker exec roosterwensen-db createdb -U postgres roosterwensen_test
+```
+
+Daarna:
 
 ```bash
 npm install          # installeert pakketten en genereert de Prisma-client
-cp .env.example .env # optioneel; zonder .env wordt ./dev.db gebruikt
-npm run setup        # maakt de SQLite-database aan en vult testgegevens
+cp .env.example .env # pas DATABASE_URL aan als je een andere database gebruikt
+npm run setup        # maakt de tabellen aan en vult testgegevens
 npm run dev          # http://localhost:3000
 ```
+
+Een gratis Neon-database (zie hieronder) werkt lokaal ook: zet dan de verbinding uit Neon in `DATABASE_URL`.
 
 `npm run seed` zet de testgegevens later opnieuw neer (wist alle bestaande gegevens).
 
@@ -46,27 +56,54 @@ Zonder `WACHTWOORD` wordt een willekeurig tijdelijk wachtwoord gemaakt en één 
 | --- | --- |
 | `npm run dev` | Ontwikkelserver |
 | `npm run build && npm start` | Productiebuild |
-| `npm test` | Alle tests (Vitest, met een aparte `test.db`) |
+| `npm test` | Alle tests (Vitest, met de aparte database uit `TEST_DATABASE_URL`) |
 | `npm run typecheck` | TypeScript-controle |
 | `npm run seed` | Testgegevens opnieuw neerzetten |
 | `npm run gebruiker -- …` | Gebruiker aanmaken of bijwerken |
 | `npm run opschonen -- 2026-2027 [--bevestig]` | Alle formulieren van een schooljaar verwijderen |
 | `npm run verwijder-medewerker -- <email> [--bevestig]` | Eén medewerker met alle gegevens verwijderen |
+| `npm run demo-verwijderen [-- --bevestig]` | Alle testgebruikers (`@test.cals.nl`) met hun gegevens verwijderen |
 
 ## Technische keuzes
 
 - **Next.js (App Router) + TypeScript.** Interface en server in één project. Mutaties lopen via server actions, downloads via route handlers.
-- **Prisma met SQLite.** Draait lokaal zonder databaseserver. Prisma gebruikt altijd geparametriseerde queries.
+- **Prisma met Postgres** (via `@prisma/adapter-pg`). Prisma gebruikt altijd geparametriseerde queries.
 - **Eigen authenticatie met e-mail en wachtwoord.** Wachtwoorden worden met argon2id gehasht. Het sessietoken bestaat uit 32 willekeurige bytes in een cookie met `httpOnly`, `SameSite=Lax` en in productie `Secure`. In de database staat alleen de SHA-256-hash van het token. Een sessie verloopt na 8 uur. Na 5 mislukte inlogpogingen wordt het account 15 minuten geblokkeerd. De rem op inlogpogingen houdt zijn telling in het geheugen bij, per serverproces.
 - **Zod** voor validatie. Dezelfde regels gelden live in de browser en worden op de server afgedwongen.
 - **Tailwind CSS** voor een rustige, responsive opmaak.
 - **ExcelJS** voor de .xlsx-export.
 
-### Overstappen naar Postgres
+## Online zetten (Vercel + Neon)
 
-1. Zet in `prisma/schema.prisma` `provider = "postgresql"`.
-2. Installeer `@prisma/adapter-pg` en gebruik in `lib/db.ts` en `scripts/client.ts` `new PrismaPg({ connectionString })` in plaats van `PrismaBetterSqlite3`.
-3. Verwijder `prisma/migrations`, zet `DATABASE_URL` naar Postgres en voer `npx prisma migrate dev --name init` uit.
+GitHub bewaart alleen de code. GitHub Pages kan geen server en database draaien, dus de app draait op **Vercel**, dat bij elke push naar `main` automatisch een nieuwe versie bouwt, met een **Neon**-Postgresdatabase. Beide hebben een gratis abonnement.
+
+Eenmalig:
+
+1. Maak een account op [vercel.com](https://vercel.com/signup) met *Continue with GitHub*.
+2. Kies **Add New → Project**, importeer `ngroosterwensen` en geef Vercel toegang tot die repository. Druk nog niet op Deploy als dat kan; anders mislukt de eerste build omdat de database ontbreekt, en dat is niet erg.
+3. Ga in het project naar **Storage → Create Database → Neon** en kies regio **Frankfurt (eu-central-1)**. Koppel de database aan het project. Vercel zet daarmee zelf `DATABASE_URL` en `DATABASE_URL_UNPOOLED`.
+4. Voeg onder **Settings → Environment Variables** toe:
+   - `DEMO_GEGEVENS` = `ja` (alleen zolang je met testgebruikers werkt)
+   - `SCHOOLJAAR` = `2026-2027` (optioneel, dit is de standaard)
+5. Ga naar **Deployments** en kies **Redeploy** (of push iets naar `main`).
+
+Bij elke deploy draait `npm run vercel-build`: eerst `prisma migrate deploy` (tabellen bijwerken), dan de demo-gegevens (alleen als `DEMO_GEGEVENS=ja` en de database nog leeg is; bestaande gegevens worden nooit gewist), dan `next build`. De functies draaien in Frankfurt (`vercel.json`), naast de database.
+
+### Van testgebruikers naar echte gebruikers
+
+Doe dit pas na een bewuste keuze over de AVG (zie *Privacy*): verwerkersovereenkomsten met Vercel en Neon, afspraken met de FG, en de privacyverklaring.
+
+1. Haal `DEMO_GEGEVENS` weg in Vercel.
+2. Maak echte gebruikers aan vanaf je eigen computer, met de verbinding uit Neon in `.env` (`DATABASE_URL`):
+   `npm run gebruiker -- p.ubels@cals.nl "Piet Ubels" UBP MEDEWERKER`
+3. Verwijder alle testgebruikers met `npm run demo-verwijderen -- --bevestig` (zonder `--bevestig` zie je eerst wat er weg zou gaan). Doe dit zeker voordat de app echt gebruikt wordt: het wachtwoord van de testgebruikers staat in deze README en is dus openbaar.
+
+Er is geen sessiegeheim om in te stellen: elk sessietoken is 32 willekeurige bytes en de database bewaart alleen de hash ervan. Wat wel telt, zijn sterke wachtwoorden voor de echte accounts.
+
+### Aandachtspunten
+
+- Het gratis Hobby-abonnement van Vercel is bedoeld voor persoonlijk, niet-commercieel gebruik. Voor gebruik door de school is Vercel Pro of een eigen server netter.
+- Vercel draait de app in meerdere kortlevende processen. De rem op inlogpogingen telt per proces en is online dus minder streng dan lokaal.
 
 ## Hoe het werkt
 

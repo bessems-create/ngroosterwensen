@@ -1,6 +1,9 @@
 /**
  * Testgegevens voor lokaal uitproberen. Wist alle bestaande gegevens!
  * Alle testgebruikers hebben het wachtwoord uit TEST_WACHTWOORD.
+ *
+ * Met --demo (gebruikt bij het online bouwen) gebeurt alleen iets als DEMO_GEGEVENS=ja
+ * én de database nog geen gebruikers heeft. Bestaande gegevens blijven dan altijd staan.
  */
 import { hash } from "@node-rs/argon2";
 import type { Rol, Status } from "../generated/prisma/enums";
@@ -22,7 +25,13 @@ function cellen(dagen: [Rij, Rij, Rij, Rij, Rij]) {
 }
 
 async function main() {
-  if (process.env.NODE_ENV === "production") throw new Error("Seed niet uitvoeren in productie.");
+  if (process.argv.includes("--demo")) {
+    if (process.env.DEMO_GEGEVENS !== "ja") return console.log("Demo-gegevens: uit (DEMO_GEGEVENS is niet 'ja').");
+    if ((await db.user.count()) > 0) return console.log("Demo-gegevens: overgeslagen, er staan al gebruikers in de database.");
+    console.log("Demo-gegevens: lege database, testgebruikers worden aangemaakt.");
+  } else if (process.env.NODE_ENV === "production") {
+    throw new Error("Seed niet uitvoeren in productie.");
+  }
 
   await db.roosterCel.deleteMany();
   await db.beoordeling.deleteMany();

@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
@@ -11,7 +12,7 @@ export default defineConfig({
   test: {
     environment: "node",
     globalSetup: ["./tests/global-setup.ts"],
-    env: { DATABASE_URL: "file:./test.db", SCHOOLJAAR: "2026-2027" },
+    env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? "", DATABASE_URL_UNPOOLED: "", SCHOOLJAAR: "2026-2027" },
     fileParallelism: false,
   },
 });
