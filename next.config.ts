@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["@node-rs/argon2", "better-sqlite3", "@prisma/adapter-better-sqlite3"],
+  serverExternalPackages: ["@node-rs/argon2"],
   poweredByHeader: false,
   async headers() {
     return [
