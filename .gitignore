@@ -1,0 +1,21 @@
+node_modules
+# Keep environment variables out of version control
+.env
+
+/generated/prisma
+.next
+*.db
+*.db-journal
+next-env.d.ts
+*.tsbuildinfo
+
+# Extra
+.env*
+!.env.example
+/out
+/build
+/coverage
+*.sqlite
+*.sqlite3
+.DS_Store
+npm-debug.log*

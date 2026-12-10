@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --color-p1: #0f5e57;
+  --color-p1-tekst: #ffffff;
+  --color-p2: #f2b84b;
+  --color-p2-tekst: #3b2a00;
+  --color-p3: #c9dcf5;
+  --color-p3-tekst: #12305a;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Patronen naast kleur, zodat prioriteit ook zonder kleurwaarneming te zien is. */
+.patroon-2 {
+  background-image: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.12) 0 3px, transparent 3px 9px);
+}
+.patroon-3 {
+  background-image: radial-gradient(rgb(0 0 0 / 0.18) 1px, transparent 1.4px);
+  background-size: 7px 7px;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}
+
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-sky-600;
+}

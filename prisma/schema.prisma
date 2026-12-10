@@ -1,0 +1,149 @@
+// Datamodel roosterwensen. Zie README voor uitleg.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum Rol {
+  MEDEWERKER
+  SCHOOLLEIDER
+  ROOSTERMAKER
+}
+
+enum Status {
+  CONCEPT
+  INGEDIEND
+  IN_BEHANDELING
+  GOEDGEKEURD
+  AFGEWEZEN
+  VERWERKT
+}
+
+enum RoosterVersie {
+  ORIGINEEL
+  AANGEPAST
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  naam           String
+  afkorting      String
+  wachtwoordHash String
+  rol            Rol
+  actief         Boolean  @default(true)
+  aangemaaktOp   DateTime @default(now())
+
+  sessies         Sessie[]
+  formulieren     Formulier[]       @relation("FormulierEigenaar")
+  aangepast       Formulier[]       @relation("FormulierAangepastDoor")
+  verwerkt        Formulier[]       @relation("FormulierVerwerktDoor")
+  beoordelingen   Beoordeling[]
+  statusWijziging StatusWijziging[]
+}
+
+model Sessie {
+  id           String   @id @default(cuid())
+  tokenHash    String   @unique
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verlooptOp   DateTime
+  aangemaaktOp DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Formulier {
+  id         String @id @default(cuid())
+  userId     String
+  user       User   @relation("FormulierEigenaar", fields: [userId], references: [id], onDelete: Cascade)
+  schooljaar String
+
+  // WTF-waarden in honderdsten FTE (80 = 0,8 FTE), om afrondingsfouten te voorkomen.
+  huidigeWtf  Int?
+  gewensteWtf Int?
+  verlof      Int?
+
+  leeftijdKinderen String?
+  kinderenOpCals   Boolean?
+  klassenKinderen  String?
+  toelichting      String?
+
+  status       Status    @default(CONCEPT)
+  vorigeStatus Status?
+  ingediendOp  DateTime?
+
+  aangepastDoorId String?
+  aangepastDoor   User?     @relation("FormulierAangepastDoor", fields: [aangepastDoorId], references: [id])
+  aangepastOp     DateTime?
+
+  verwerktDoorId String?
+  verwerktDoor   User?     @relation("FormulierVerwerktDoor", fields: [verwerktDoorId], references: [id])
+  verwerktOp     DateTime?
+
+  aangemaaktOp DateTime @default(now())
+  gewijzigdOp  DateTime @updatedAt
+
+  cellen          RoosterCel[]
+  beoordelingen   Beoordeling[]
+  statusWijziging StatusWijziging[]
+  indieningen     Indiening[]
+
+  @@unique([userId, schooljaar])
+  @@index([schooljaar, status])
+}
+
+model RoosterCel {
+  formulierId String
+  formulier   Formulier     @relation(fields: [formulierId], references: [id], onDelete: Cascade)
+  versie      RoosterVersie
+  dag         Int // 1 = maandag ... 5 = vrijdag
+  uur         Int // 1 ... 6
+  prioriteit  Int // 1 = hoog, 2 = middel, 3 = laag
+
+  @@id([formulierId, versie, dag, uur])
+}
+
+model Beoordeling {
+  id           String    @id @default(cuid())
+  formulierId  String
+  formulier    Formulier @relation(fields: [formulierId], references: [id], onDelete: Cascade)
+  auteurId     String
+  auteur       User      @relation(fields: [auteurId], references: [id])
+  besluit      Status
+  feedback     String
+  aangemaaktOp DateTime  @default(now())
+
+  @@index([formulierId])
+}
+
+model StatusWijziging {
+  id          String    @id @default(cuid())
+  formulierId String
+  formulier   Formulier @relation(fields: [formulierId], references: [id], onDelete: Cascade)
+  van         Status
+  naar        Status
+  doorId      String
+  door        User      @relation(fields: [doorId], references: [id])
+  reden       String?
+  op          DateTime  @default(now())
+
+  @@index([formulierId])
+}
+
+model Indiening {
+  id            String    @id @default(cuid())
+  formulierId   String
+  formulier     Formulier @relation(fields: [formulierId], references: [id], onDelete: Cascade)
+  volgnummer    Int
+  ingediendOp   DateTime
+  ingetrokkenOp DateTime?
+  momentopname  String // JSON met alle velden en het originele rooster op het moment van indienen
+
+  @@unique([formulierId, volgnummer])
+}

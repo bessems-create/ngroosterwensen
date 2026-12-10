@@ -1,0 +1,193 @@
+# Roosterwensen Cals College 2026-2027
+
+Webapplicatie waarmee medewerkers hun roosterwensen indienen, de schoolleider ze beoordeelt en aanpast, en de roostermaker ze verwerkt en exporteert. Vervangt `Roosterwensenformulier-2026-2027.xlsm`.
+
+## Installatie
+
+Nodig: Node.js 20.19 of nieuwer (22 LTS aanbevolen).
+
+```bash
+npm install          # installeert pakketten en genereert de Prisma-client
+cp .env.example .env # optioneel; zonder .env wordt ./dev.db gebruikt
+npm run setup        # maakt de SQLite-database aan en vult testgegevens
+npm run dev          # http://localhost:3000
+```
+
+`npm run seed` zet de testgegevens later opnieuw neer (wist alle bestaande gegevens).
+
+## Testgebruikers
+
+Wachtwoord voor alle testgebruikers: `Roosterwens2026!`
+
+| Rol | E-mail | Situatie |
+| --- | --- | --- |
+| Schoolleider | schoolleider@test.cals.nl | |
+| Roostermaker | roostermaker@test.cals.nl | |
+| Medewerker | anna@test.cals.nl | Ingediend, wacht op beoordeling |
+| Medewerker | bram@test.cals.nl | In behandeling, met feedback |
+| Medewerker | chris@test.cals.nl | Goedgekeurd, rooster aangepast door schoolleider |
+| Medewerker | dewi@test.cals.nl | Verwerkt |
+| Medewerker | eva@test.cals.nl | Concept, nog niet ingediend |
+| Medewerker | fleur@test.cals.nl | Nog niets ingevuld |
+
+Echte gebruikers maak je aan met:
+
+```bash
+npm run gebruiker -- p.ubels@cals.nl "Piet Ubels" UBP MEDEWERKER
+# of met een zelfgekozen wachtwoord:
+WACHTWOORD='…' npm run gebruiker -- s.leider@cals.nl "S. Leider" LEI SCHOOLLEIDER
+```
+
+Zonder `WACHTWOORD` wordt een willekeurig tijdelijk wachtwoord gemaakt en één keer getoond.
+
+## Commando's
+
+| Commando | Wat het doet |
+| --- | --- |
+| `npm run dev` | Ontwikkelserver |
+| `npm run build && npm start` | Productiebuild |
+| `npm test` | Alle tests (Vitest, met een aparte `test.db`) |
+| `npm run typecheck` | TypeScript-controle |
+| `npm run seed` | Testgegevens opnieuw neerzetten |
+| `npm run gebruiker -- …` | Gebruiker aanmaken of bijwerken |
+| `npm run opschonen -- 2026-2027 [--bevestig]` | Alle formulieren van een schooljaar verwijderen |
+| `npm run verwijder-medewerker -- <email> [--bevestig]` | Eén medewerker met alle gegevens verwijderen |
+
+## Technische keuzes
+
+- **Next.js (App Router) + TypeScript.** Interface en server in één project. Mutaties lopen via server actions, downloads via route handlers.
+- **Prisma met SQLite.** Draait lokaal zonder databaseserver. Prisma gebruikt altijd geparametriseerde queries.
+- **Eigen authenticatie met e-mail en wachtwoord.** Wachtwoorden worden met argon2id gehasht. Het sessietoken bestaat uit 32 willekeurige bytes in een cookie met `httpOnly`, `SameSite=Lax` en in productie `Secure`. In de database staat alleen de SHA-256-hash van het token. Een sessie verloopt na 8 uur. Na 5 mislukte inlogpogingen wordt het account 15 minuten geblokkeerd. De rem op inlogpogingen houdt zijn telling in het geheugen bij, per serverproces.
+- **Zod** voor validatie. Dezelfde regels gelden live in de browser en worden op de server afgedwongen.
+- **Tailwind CSS** voor een rustige, responsive opmaak.
+- **ExcelJS** voor de .xlsx-export.
+
+### Overstappen naar Postgres
+
+1. Zet in `prisma/schema.prisma` `provider = "postgresql"`.
+2. Installeer `@prisma/adapter-pg` en gebruik in `lib/db.ts` en `scripts/client.ts` `new PrismaPg({ connectionString })` in plaats van `PrismaBetterSqlite3`.
+3. Verwijder `prisma/migrations`, zet `DATABASE_URL` naar Postgres en voer `npx prisma migrate dev --name init` uit.
+
+## Hoe het werkt
+
+### Regels uit het Excel-formulier
+
+- **Inzetbaarheid** = huidige WTF − verlof. Leeg verlof telt als 0. Intern rekent de app in honderdsten FTE, zodat 0,3 − 0,1 precies 0,2 oplevert (in Excel is dat 0,19999…).
+- **WTF-tabel** (`lib/wtf.ts`, overgenomen uit het verborgen blad *Lijsten*). Opzoeken gaat zoals `VERT.ZOEKEN(…;WAAR)`: de app neemt de hoogste rij waarvan de werktijdfactor niet groter is dan de inzetbaarheid.
+
+  | Inzetbaarheid | Dagdelen | Dagen | Vakjes |
+  | --- | --- | --- | --- |
+  | 0,1 | 2 | 1 | 24 |
+  | 0,2 | 2 | 2 | 24 |
+  | 0,3 | 3 | 3 | 21 |
+  | 0,4 | 4 | 3 | 18 |
+  | 0,5 | 5 | 3 | 15 |
+  | 0,6 | 6 | 3 | 12 |
+  | 0,7 | 7 | 4 | 9 |
+  | 0,8 | 8 | 4 | 6 |
+  | 0,9 | 9 | 5 | 3 |
+  | 1,0 of meer | 9 | 5 | 3 |
+
+- **WTF en verlof** kies je uit een lijst met 0,1 t/m 1,0, net als in Excel. Verlof kan ook 0 zijn. Er komt een apart veld **gewenste WTF** bij; dat veld ontbrak in Excel en is puur informatief.
+- **Vakjeslimiet:** je kunt niet meer vakjes vullen dan de tabel toestaat. Dat geldt voor de medewerker en voor de schoolleider. Dagdelen en dagen worden getoond maar niet afgedwongen, net als in Excel.
+- **Prioriteit per vakje:** 1 Hoog, 2 Middel, 3 Laag. Een klik wisselt 1 → 2 → 3 → leeg. Elke prioriteit heeft een eigen kleur, een patroon en het cijfer in de cel. Het rooster is met het toetsenbord te bedienen en elke cel heeft een label voor schermlezers.
+
+De VBA-macro's uit het .xlsm zijn opgenomen macro's die naar niet-bestaande bladen kopieerden. Ze zijn niet overgenomen.
+
+### Statusflow (`lib/status.ts`)
+
+| Van | Naar | Wie |
+| --- | --- | --- |
+| Concept | Ingediend | Medewerker |
+| Ingediend, In behandeling, Goedgekeurd, Afgewezen | Concept (intrekken) | Medewerker |
+| Ingediend, In behandeling, Goedgekeurd, Afgewezen | In behandeling, Goedgekeurd, Afgewezen | Schoolleider |
+| Goedgekeurd, Afgewezen | Verwerkt | Roostermaker |
+| Verwerkt | De status van vóór het afvinken | Roostermaker (ongedaan maken) |
+
+Bij een afwijzing is feedback verplicht. Elke overgang komt met wie en wanneer in `StatusWijziging`.
+
+- **Intrekken:** de ingediende versie blijft bewaard in `Indiening`, samen met een eventuele aanpassing van de schoolleider. Bij opnieuw indienen ontstaat een nieuwe `Indiening`. Feedback blijft zichtbaar.
+- **Origineel en aangepast:** dit zijn aparte rijen in `RoosterCel` (versie `ORIGINEEL` of `AANGEPAST`). De schoolleider schrijft nooit in het origineel. Is de aanpassing gelijk aan het origineel, dan vervalt de aangepaste versie. Gewijzigde vakjes krijgen een paarse rand met een ✎-teken en worden ook in tekst opgesomd. De schoolleider kan per vakje of in één keer terugzetten.
+
+### Rechten
+
+Elke server action, pagina en download controleert op de server de rol uit de sessie (`vereisRol` in `lib/formulieren.ts`, `vereisPagina` in `lib/auth.ts`). Een medewerker werkt altijd op het formulier dat bij de eigen sessie hoort; het id komt nooit uit de URL. Concepten zijn alleen zichtbaar voor de medewerker zelf.
+
+| | Medewerker | Schoolleider | Roostermaker |
+| --- | --- | --- | --- |
+| Eigen formulier invullen, indienen, intrekken | ✓ | | |
+| Alle ingediende formulieren zien | | ✓ | ✓ (alleen lezen) |
+| Feedback, beoordeling, rooster aanpassen | | ✓ | |
+| Afvinken als verwerkt (en ongedaan maken) | | | ✓ |
+| Export CSV/xlsx | | ✓ | ✓ |
+
+### Export
+
+- `/export/formulier/<id>` geeft een CSV per medewerker: de gegevens, het origineel als dag-bij-uur-tabel, en daaronder het aangepaste rooster als dat er is.
+- `/export/totaal?formaat=csv` geeft één rij per medewerker met alle velden, plus `Ma1`…`Vr6` (origineel) en `AMa1`…`AVr6` (aangepast).
+- `/export/totaal?formaat=xlsx` bevat dezelfde totaaltabel en per medewerker een werkblad met beide roosters in kleur.
+
+De CSV gebruikt een puntkomma als scheidingsteken, UTF-8 met BOM, CRLF-regeleinden en een decimale komma. Velden met een `;`, `"` of regeleinde komen tussen aanhalingstekens. Tekst die met `=`, `+`, `-` of `@` begint krijgt een apostrof ervoor, tegen formule-injectie.
+
+## Privacy (AVG)
+
+**Wat er wordt opgeslagen**
+
+- Per gebruiker: naam, afkorting, e-mailadres, rol en een wachtwoordhash.
+- Per formulier: huidige en gewenste WTF, verlof, leeftijden van kinderen, of kinderen op het Cals zitten, optioneel de klas (geen namen), roostervoorkeuren, een toelichting, de aangepaste versie, feedback en een logboek van wie wanneer welke status zette.
+- Sessies: de hash van het token en de vervaldatum. Er worden geen IP-adressen of trackinggegevens opgeslagen.
+
+**Dataminimalisatie**
+
+- De klas wordt alleen bewaard als "kinderen op Cals" op ja staat.
+- Bij de toelichting staat de hint dat medische details niet nodig zijn.
+- Concepten zijn alleen zichtbaar voor de medewerker zelf.
+
+**Beveiliging**
+
+- Zie *Technische keuzes* voor de wachtwoorden en sessies.
+- React escapet alle uitvoer en `dangerouslySetInnerHTML` komt nergens voor.
+- Server actions controleren de Origin-header (CSRF).
+- De headers `X-Frame-Options: DENY`, `nosniff` en `Referrer-Policy` staan aan.
+
+**Bewaartermijn (voorstel):** tot het einde van het schooljaar waarvoor de wensen gelden, plus 6 maanden voor eventuele bezwaren. Voor 2026-2027 is dat dus tot 1 februari 2028. Verwijderen gaat zo:
+
+```bash
+npm run opschonen -- 2026-2027             # toont wat er zou worden verwijderd
+npm run opschonen -- 2026-2027 --bevestig  # verwijdert definitief
+npm run verwijder-medewerker -- naam@cals.nl --bevestig   # recht op vergetelheid
+```
+
+Nog te regelen buiten de code: een korte privacyverklaring op het formulier, afspraken met de FG, en back-ups die de bewaartermijn volgen.
+
+## Tests
+
+`npm test` draait 72 tests:
+
+- `tests/wtf.test.ts`: de WTF-tabel, de inzetbaarheid, het opzoeken (grenzen, tussenwaarden, onder 0,1) en de opmaak.
+- `tests/vakjes.test.ts`: de vakjeslimiet, de klikvolgorde, de validatie bij indienen en de verschillen tussen origineel en aangepast.
+- `tests/status.test.ts`: alle toegestane en geweigerde overgangen, per rol.
+- `tests/rechten.test.ts`: integratietests tegen een echte testdatabase, met elke rol tegen elke actie. Daarin zit ook een medewerker die het formulier van een ander probeert te openen.
+- `tests/csv.test.ts`: BOM, puntkomma's, aanhalingstekens, regeleinden en formule-injectie. De export wordt teruggelezen en per kolom gecontroleerd.
+- `tests/sessie.test.ts`: tokens, argon2id en de rem op inlogpogingen.
+
+## Bewust buiten scope
+
+- Een gebruikersbeheerscherm. Gebruikers maak je aan met het script `npm run gebruiker`.
+- Wachtwoord vergeten, magic links en tweestapsverificatie.
+- E-mailmeldingen, bijvoorbeeld "je formulier is beoordeeld".
+- Secties, of meerdere schoolleiders die elk een eigen groep zien. Eén schoolleider ziet alles.
+- Het importeren van oude Excel-formulieren.
+- Afdwingen van het aantal dagdelen en dagen. Die worden alleen getoond, zoals in Excel.
+- Een uitgebreide audittrail van elke veldwijziging. De app bewaart statuswijzigingen, indieningen en wie het rooster aanpaste.
+- Meerdere schooljaren in de interface. Het schooljaar is in te stellen met `SCHOOLJAAR`, en het datamodel ondersteunt al meerdere jaren.
+- Een rem op inlogpogingen die over meerdere serverprocessen heen werkt. Gebruik daarvoor in productie een reverse proxy of Redis.
+
+## Bekende meldingen van `npm audit`
+
+Op het moment van bouwen (december 2026) noemt `npm audit` een aantal kwetsbaarheden. Ze zitten allemaal in afhankelijkheden van andere pakketten:
+
+- **ExcelJS** (`unzipper`, `archiver`, `uuid`): de zip-slip in `unzipper` speelt alleen bij het *inlezen* van zip- en xlsx-bestanden. Deze app schrijft alleen xlsx-bestanden.
+- **De Prisma-CLI** (`effect`): dit pakket draait alleen tijdens ontwikkeling en migraties, niet in de webapp.
+
+`npm audit fix --force` stelt een terugval naar veel oudere versies voor. Dat raad ik af. Controleer bij oplevering of er nieuwere versies zijn.
