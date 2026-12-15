@@ -136,7 +136,7 @@ Er is geen sessiegeheim om in te stellen: elk sessietoken is 32 willekeurige byt
   | 0,9 | 9 | 5 | 3 |
   | 1,0 of meer | 9 | 5 | 3 |
 
-- **WTF en verlof** kies je uit een lijst met 0,1 t/m 1,0, net als in Excel. Verlof kan ook 0 zijn. Er komt een apart veld **gewenste WTF** bij; dat veld ontbrak in Excel en is puur informatief.
+- **WTF en verlof** kies je uit een lijst met 0,1 t/m 1,0, net als in Excel. Alleen de **huidige WTF** is verplicht. **Verlof** is optioneel: leeg telt als 0. Er komt een apart, optioneel veld **gewenste WTF** bij; dat veld ontbrak in Excel en is puur informatief.
 - **Vakjeslimiet:** je kunt niet meer vakjes vullen dan de tabel toestaat. Dat geldt voor de medewerker en voor de schoolleider. Dagdelen en dagen worden getoond maar niet afgedwongen, net als in Excel.
 - **Prioriteit per vakje:** 1 Hoog, 2 Middel, 3 Laag. Een klik wisselt 1 → 2 → 3 → leeg. Elke prioriteit heeft een eigen kleur, een patroon en het cijfer in de cel. Het rooster is met het toetsenbord te bedienen en elke cel heeft een label voor schermlezers.
 
