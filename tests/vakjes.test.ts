@@ -63,7 +63,12 @@ describe("vakjeslimiet", () => {
 describe("validatie bij indienen", () => {
   it("meldt verplichte velden", () => {
     const f = controleerIndienen({ ...basis, huidigeWtf: null, gewensteWtf: null, verlof: null, kinderenOpCals: null });
-    expect(Object.keys(f).sort()).toEqual(["gewensteWtf", "huidigeWtf", "kinderenOpCals", "verlof"]);
+    expect(Object.keys(f).sort()).toEqual(["huidigeWtf", "kinderenOpCals"]);
+  });
+  it("accepteert lege gewenste WTF en leeg verlof (verlof telt dan als 0)", () => {
+    const f = controleerIndienen({ ...basis, gewensteWtf: null, verlof: null, rooster: rooster(6) });
+    expect(f).toEqual({});
+    expect(controleerIndienen({ ...basis, verlof: null, rooster: rooster(7) }).rooster).toMatch(/maximaal 6/);
   });
   it("weigert verlof gelijk aan of groter dan de WTF", () => {
     expect(controleerIndienen({ ...basis, huidigeWtf: 50, verlof: 50 }).verlof).toMatch(/hoger zijn dan 0/);

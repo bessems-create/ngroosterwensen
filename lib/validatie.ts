@@ -61,15 +61,16 @@ export function controleerConcept(d: FormulierInvoer): Fouten {
   return fouten;
 }
 
-/** Controles bij indienen: verplichte velden, inzetbaarheid en vakjeslimiet. */
+/**
+ * Controles bij indienen: verplichte velden, inzetbaarheid en vakjeslimiet.
+ * Gewenste WTF en verlof zijn optioneel; leeg verlof telt als 0.
+ */
 export function controleerIndienen(d: FormulierInvoer): Fouten {
   const fouten: Fouten = {};
   if (d.huidigeWtf == null) fouten.huidigeWtf = "Vul je huidige werktijdfactor in.";
-  if (d.gewensteWtf == null) fouten.gewensteWtf = "Vul je gewenste werktijdfactor in.";
-  if (d.verlof == null) fouten.verlof = "Vul in hoeveel verlof je opneemt (kies 0 als je geen verlof opneemt).";
   if (d.kinderenOpCals == null) fouten.kinderenOpCals = "Geef aan of je kinderen op het Cals College zitten.";
 
-  if (d.huidigeWtf != null && d.verlof != null) {
+  if (d.huidigeWtf != null) {
     const inzet = berekenInzetbaarheid(d.huidigeWtf, d.verlof)!;
     if (inzet <= 0) {
       fouten.verlof = "Je verlof is even groot als of groter dan je werktijdfactor. Je inzetbaarheid moet hoger zijn dan 0.";

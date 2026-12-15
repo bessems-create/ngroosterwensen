@@ -47,7 +47,7 @@ export function FormulierEditor({ persoon, begin }: { persoon: { naam: string; a
     if (!magKlikken(v.rooster, i, max)) {
       setLimietMelding(
         max == null
-          ? "Kies eerst je werktijdfactor en verlof; daarmee wordt bepaald hoeveel vakjes je mag invullen."
+          ? "Kies eerst je huidige werktijdfactor (en eventueel verlof); daarmee wordt bepaald hoeveel vakjes je mag invullen."
           : `Je hebt al ${max} vakjes ingevuld; meer mag niet. Maak eerst een ander vakje leeg.`,
       );
       return;
@@ -98,9 +98,17 @@ export function FormulierEditor({ persoon, begin }: { persoon: { naam: string; a
     });
   }
 
-  const wtfSelect = (veld: "huidigeWtf" | "gewensteWtf" | "verlof", label: string, opties: readonly number[]) => (
+  const wtfSelect = (
+    veld: "huidigeWtf" | "gewensteWtf" | "verlof",
+    label: string,
+    opties: readonly number[],
+    optioneel = false,
+  ) => (
     <div>
-      <label htmlFor={veld} className="block text-sm font-medium">{label}</label>
+      <label htmlFor={veld} className="block text-sm font-medium">
+        {label}
+        {optioneel && <span className="font-normal text-slate-500"> (optioneel)</span>}
+      </label>
       <div className="flex items-center gap-2">
         <select
           id={veld}
@@ -110,7 +118,7 @@ export function FormulierEditor({ persoon, begin }: { persoon: { naam: string; a
           aria-describedby={fouten[veld] ? `${veld}-fout` : undefined}
           className={invoerKlasse}
         >
-          <option value="">Kies…</option>
+          <option value="">{optioneel ? "Niet ingevuld" : "Kies…"}</option>
           {opties.map((o) => (
             <option key={o} value={o}>{formatFte(o)}</option>
           ))}
@@ -144,8 +152,8 @@ export function FormulierEditor({ persoon, begin }: { persoon: { naam: string; a
         <h2 className="mb-4 text-lg font-semibold">Werktijdfactor</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           {wtfSelect("huidigeWtf", "Huidige werktijdfactor", WTF_OPTIES)}
-          {wtfSelect("gewensteWtf", "Gewenste werktijdfactor", WTF_OPTIES)}
-          {wtfSelect("verlof", "Hoeveel verlof neem je op?", VERLOF_OPTIES)}
+          {wtfSelect("gewensteWtf", "Gewenste werktijdfactor", WTF_OPTIES, true)}
+          {wtfSelect("verlof", "Hoeveel verlof neem je op?", VERLOF_OPTIES, true)}
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-live="polite">
