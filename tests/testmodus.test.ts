@@ -22,6 +22,8 @@ describe("testmodus aan of uit", () => {
     expect(testmodusAan({ NODE_ENV: "production" })).toBe(false);
     expect(testmodusAan({ NODE_ENV: "production", DEMO_GEGEVENS: "" })).toBe(false);
     expect(testmodusAan({ NODE_ENV: "production", DEMO_GEGEVENS: "ja" })).toBe(true);
+    for (const w of ["Ja", " ja ", '"ja"', "true", "1"]) expect(testmodusAan({ NODE_ENV: "production", DEMO_GEGEVENS: w })).toBe(true);
+    for (const w of ["nee", "false", "0"]) expect(testmodusAan({ NODE_ENV: "production", DEMO_GEGEVENS: w })).toBe(false);
   });
 
   it("is alleen voor testaccounts", () => {
