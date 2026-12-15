@@ -30,6 +30,7 @@ import {
   parseInvoer,
   type FormulierInvoer,
 } from "@/lib/validatie";
+import { moetMelden, type BeoordelingMelding } from "@/lib/melding-tekst";
 import { berekenInzetbaarheid, maxVakjes, zoekWtfRij, type WtfRij } from "@/lib/wtf";
 
 /** De ingelogde gebruiker, zoals de server die uit de sessie haalt. */
@@ -415,7 +416,11 @@ const BESLUIT_ACTIE: Record<"IN_BEHANDELING" | "GOEDGEKEURD" | "AFGEWEZEN", Acti
   AFGEWEZEN: "afwijzen",
 };
 
-export async function beoordeel(actorIn: Actor | null, id: string, ruw: unknown): Promise<void> {
+/**
+ * Slaat de beoordeling op. Geeft terug waarover de medewerker een mail moet krijgen,
+ * of null als er niets nieuws te melden is (zie `moetMelden`).
+ */
+export async function beoordeel(actorIn: Actor | null, id: string, ruw: unknown): Promise<BeoordelingMelding | null> {
   const actor = vereisRol(actorIn, "SCHOOLLEIDER");
   const p = beoordelingSchema.safeParse(ruw);
   if (!p.success) {
@@ -425,16 +430,29 @@ export async function beoordeel(actorIn: Actor | null, id: string, ruw: unknown)
   if (besluit === "AFGEWEZEN" && !feedback) {
     throw new ValidatieFout({ algemeen: "Geef bij een afwijzing feedback aan de medewerker." });
   }
-  const f = await prisma.formulier.findUnique({ where: { id } });
+  const f = await prisma.formulier.findUnique({ where: { id }, include: { user: { select: { naam: true, email: true } } } });
   if (!f || f.status === "CONCEPT") throw new NietGevonden();
   const naar = statusFoutNaarGeweigerd(() => bepaalOvergang(BESLUIT_ACTIE[besluit], actor.rol, f.status));
-  await prisma.$transaction(async (tx) => {
+  const auteur = await prisma.$transaction(async (tx) => {
     await tx.formulier.update({ where: { id }, data: { status: naar } });
-    await tx.beoordeling.create({ data: { formulierId: id, auteurId: actor.id, besluit, feedback } });
+    const b = await tx.beoordeling.create({
+      data: { formulierId: id, auteurId: actor.id, besluit, feedback },
+      include: { auteur: { select: { naam: true } } },
+    });
     if (naar !== f.status) {
       await tx.statusWijziging.create({ data: { formulierId: id, van: f.status, naar, doorId: actor.id } });
     }
+    return b.auteur.naam;
   });
+  if (!moetMelden(f.status, besluit, feedback)) return null;
+  return {
+    aan: { naam: f.user.naam, email: f.user.email },
+    schoolleider: auteur,
+    schooljaar: f.schooljaar,
+    van: f.status,
+    besluit,
+    feedback,
+  };
 }
 
 /**

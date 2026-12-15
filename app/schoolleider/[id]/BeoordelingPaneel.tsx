@@ -30,7 +30,7 @@ export function BeoordelingPaneel({ id, status }: { id: string; status: Status }
       <label htmlFor="feedback" className="block text-sm font-medium">Feedback aan de medewerker</label>
       <textarea id="feedback" rows={5} maxLength={MAX_TOELICHTING} value={feedback} onChange={(e) => setFeedback(e.target.value)}
         className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-      <p className="text-xs text-slate-500">De medewerker ziet deze feedback op het eigen formulier, met jouw naam en de datum.</p>
+      <p className="text-xs text-slate-500">De medewerker ziet deze feedback op het eigen formulier, met jouw naam en de datum, en krijgt een mail met de nieuwe status en de feedback.</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={bezig} onClick={() => kies("IN_BEHANDELING")}
           className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-60">
