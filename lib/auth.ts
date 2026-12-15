@@ -13,6 +13,7 @@ import {
   SESSIE_DUUR_MS,
   wisPogingen,
 } from "@/lib/sessie-token";
+import { vereisTester, vindTestAccount } from "@/lib/testmodus";
 import { controleerWachtwoord } from "@/lib/wachtwoord";
 
 export interface Gebruiker {
@@ -41,11 +42,15 @@ export async function inloggen(emailRuw: string, wachtwoord: string): Promise<In
     return { ok: false, fout: "E-mailadres of wachtwoord klopt niet." };
   }
   wisPogingen(email);
+  await startSessie(user.id);
+  return { ok: true, rol: user.rol };
+}
 
+async function startSessie(userId: string): Promise<void> {
   const token = nieuwToken();
   const verlooptOp = new Date(Date.now() + SESSIE_DUUR_MS);
   await prisma.sessie.deleteMany({ where: { verlooptOp: { lt: new Date() } } });
-  await prisma.sessie.create({ data: { tokenHash: hashToken(token), userId: user.id, verlooptOp } });
+  await prisma.sessie.create({ data: { tokenHash: hashToken(token), userId, verlooptOp } });
   (await cookies()).set(SESSIE_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -53,7 +58,18 @@ export async function inloggen(emailRuw: string, wachtwoord: string): Promise<In
     path: "/",
     expires: verlooptOp,
   });
-  return { ok: true, rol: user.rol };
+}
+
+/**
+ * Testmodus: van het ene testaccount naar het andere wisselen zonder opnieuw in te loggen.
+ * Alleen een ingelogd testaccount kan dit, alleen naar een ander testaccount, en alleen als testmodus aan staat.
+ */
+export async function wisselNaarTestAccount(doelId: string): Promise<Rol> {
+  vereisTester(await huidigeGebruiker());
+  const doel = await vindTestAccount(doelId);
+  await uitloggen();
+  await startSessie(doel.id);
+  return doel.rol;
 }
 
 export async function uitloggen(): Promise<void> {
