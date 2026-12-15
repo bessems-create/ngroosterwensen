@@ -128,6 +128,19 @@ describe("schoolleider", () => {
     expect((await lijstVoorSchoolleider(sl)).afgehandeld).toHaveLength(1);
   });
 
+  it("geeft terug waarover de medewerker een mail krijgt", async () => {
+    const id = await ingediend();
+    const m = await beoordeel(sl, id, { besluit: "IN_BEHANDELING", feedback: "" });
+    expect(m).toMatchObject({
+      aan: { naam: "mw@test.nl", email: "mw@test.nl" }, schoolleider: "sl@test.nl",
+      schooljaar: "2026-2027", van: "INGEDIEND", besluit: "IN_BEHANDELING",
+    });
+    // Nog een keer opslaan zonder feedback: niets nieuws, dus geen mail.
+    expect(await beoordeel(sl, id, { besluit: "IN_BEHANDELING", feedback: "" })).toBeNull();
+    expect(await beoordeel(sl, id, { besluit: "IN_BEHANDELING", feedback: " Bijna klaar " })).toMatchObject({ feedback: "Bijna klaar" });
+    expect(await beoordeel(sl, id, { besluit: "GOEDGEKEURD", feedback: "" })).toMatchObject({ van: "IN_BEHANDELING", besluit: "GOEDGEKEURD" });
+  });
+
   it("moet feedback geven bij afwijzen", async () => {
     const id = await ingediend();
     await expect(beoordeel(sl, id, { besluit: "AFGEWEZEN", feedback: " " })).rejects.toThrow(ValidatieFout);

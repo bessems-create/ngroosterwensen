@@ -169,6 +169,22 @@ Elke server action, pagina en download controleert op de server de rol uit de se
 | Afvinken als verwerkt (en ongedaan maken) | | | ✓ |
 | Export CSV/xlsx | | ✓ | ✓ |
 
+### Mail bij een beoordeling
+
+Zodra de schoolleider een formulier op **In behandeling**, **Goedgekeurd** of **Afgewezen** zet, krijgt de medewerker een mail met de nieuwe status, de feedback (als die er is) en een link naar het formulier. Nog een keer op "In behandeling" drukken zonder nieuwe feedback geeft geen tweede mail. Lukt het versturen niet, dan blijft de beoordeling gewoon opgeslagen en ziet de schoolleider een waarschuwing.
+
+De app verstuurt via SMTP, dus via elke mailserver: het schoolaccount in Microsoft 365 (`smtp.office365.com`, poort 587, als SMTP AUTH aanstaat voor dat account), Gmail met een app-wachtwoord, of een dienst als Resend of Brevo. Stel in (in `.env` of bij Vercel onder **Settings → Environment Variables**):
+
+| Variabele | Voorbeeld | Toelichting |
+| --- | --- | --- |
+| `SMTP_HOST` | `smtp.office365.com` | Zonder deze variabele staat mail uit; de app logt dan alleen wat hij zou sturen. |
+| `SMTP_PORT` | `587` | Standaard 587. Bij 465 gebruikt de app direct TLS. |
+| `SMTP_USER` | `roosterwensen@cals.nl` | |
+| `SMTP_WACHTWOORD` | | |
+| `MAIL_AFZENDER` | `Roosterwensen <roosterwensen@cals.nl>` | Standaard `SMTP_USER`. |
+| `APP_URL` | `https://roosterwensen.vercel.app` | Voor de link in de mail. Op Vercel valt de app terug op het productiedomein. |
+| `MAIL_TEST_ONTVANGER` | `jij@cals.nl` | Testaccounts (`@test.cals.nl`) krijgen geen mail. Met deze variabele gaat hun mail naar jou, met het testadres in het onderwerp. |
+
 ### Export
 
 - `/export/formulier/<id>` geeft een CSV per medewerker: de gegevens, het origineel als dag-bij-uur-tabel, en daaronder het aangepaste rooster als dat er is.
@@ -183,6 +199,7 @@ De CSV gebruikt een puntkomma als scheidingsteken, UTF-8 met BOM, CRLF-regeleind
 
 - Per gebruiker: naam, afkorting, e-mailadres, rol en een wachtwoordhash.
 - Per formulier: huidige en gewenste WTF, verlof, leeftijden van kinderen, of kinderen op het Cals zitten, optioneel de klas (geen namen), roostervoorkeuren, een toelichting, de aangepaste versie, feedback en een logboek van wie wanneer welke status zette.
+- Mail: bij een beoordeling gaat er een mail met de status en de feedback naar het eigen adres van de medewerker. De app bewaart geen mails. De mailserver (bijvoorbeeld Microsoft 365) is daarmee ook een verwerker.
 - Sessies: de hash van het token en de vervaldatum. Er worden geen IP-adressen of trackinggegevens opgeslagen.
 
 **Dataminimalisatie**
@@ -210,7 +227,7 @@ Nog te regelen buiten de code: een korte privacyverklaring op het formulier, afs
 
 ## Tests
 
-`npm test` draait 72 tests:
+`npm test` draait 96 tests:
 
 - `tests/wtf.test.ts`: de WTF-tabel, de inzetbaarheid, het opzoeken (grenzen, tussenwaarden, onder 0,1) en de opmaak.
 - `tests/vakjes.test.ts`: de vakjeslimiet, de klikvolgorde, de validatie bij indienen en de verschillen tussen origineel en aangepast.
@@ -218,12 +235,13 @@ Nog te regelen buiten de code: een korte privacyverklaring op het formulier, afs
 - `tests/rechten.test.ts`: integratietests tegen een echte testdatabase, met elke rol tegen elke actie. Daarin zit ook een medewerker die het formulier van een ander probeert te openen.
 - `tests/csv.test.ts`: BOM, puntkomma's, aanhalingstekens, regeleinden en formule-injectie. De export wordt teruggelezen en per kolom gecontroleerd.
 - `tests/sessie.test.ts`: tokens, argon2id en de rem op inlogpogingen.
+- `tests/mail.test.ts`: wanneer er een mail komt, de tekst, de instellingen, testaccounts, en het echte versturen naar een nep-SMTP-server.
 
 ## Bewust buiten scope
 
 - Een gebruikersbeheerscherm. Gebruikers maak je aan met het script `npm run gebruiker`.
 - Wachtwoord vergeten, magic links en tweestapsverificatie.
-- E-mailmeldingen, bijvoorbeeld "je formulier is beoordeeld".
+- Andere e-mailmeldingen dan die bij een beoordeling, zoals een herinnering om in te dienen.
 - Secties, of meerdere schoolleiders die elk een eigen groep zien. Eén schoolleider ziet alles.
 - Het importeren van oude Excel-formulieren.
 - Afdwingen van het aantal dagdelen en dagen. Die worden alleen getoond, zoals in Excel.
