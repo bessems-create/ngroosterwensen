@@ -7,10 +7,13 @@
  */
 import { hash } from "@node-rs/argon2";
 import type { Rol, Status } from "../generated/prisma/enums";
+import { TEST_WACHTWOORD, TESTACCOUNT_EMAIL } from "../lib/testmodus-constanten";
 import { db } from "../scripts/client";
 
 const SCHOOLJAAR = process.env.SCHOOLJAAR ?? "2026-2027";
-export const TEST_WACHTWOORD = "Roosterwens2026!";
+
+/** Het algemene testaccount, met de rolwisselaar in beeld. */
+const testaccount = { email: TESTACCOUNT_EMAIL, naam: "Testaccount", afkorting: "TST", rol: "SCHOOLLEIDER" as const };
 
 type Rij = string; // 6 tekens per dag, "." = leeg, "1"-"3" = prioriteit
 
@@ -27,7 +30,14 @@ function cellen(dagen: [Rij, Rij, Rij, Rij, Rij]) {
 async function main() {
   if (process.argv.includes("--demo")) {
     if (process.env.DEMO_GEGEVENS !== "ja") return console.log("Demo-gegevens: uit (DEMO_GEGEVENS is niet 'ja').");
-    if ((await db.user.count()) > 0) return console.log("Demo-gegevens: overgeslagen, er staan al gebruikers in de database.");
+    if ((await db.user.count()) > 0) {
+      // Bestaande gegevens blijven staan; alleen het algemene testaccount komt erbij als het nog ontbreekt.
+      if (!(await db.user.findUnique({ where: { email: testaccount.email } }))) {
+        await db.user.create({ data: { ...testaccount, wachtwoordHash: await hash(TEST_WACHTWOORD) } });
+        console.log(`Demo-gegevens: ${testaccount.email} toegevoegd.`);
+      }
+      return console.log("Demo-gegevens: overgeslagen, er staan al gebruikers in de database.");
+    }
     console.log("Demo-gegevens: lege database, testgebruikers worden aangemaakt.");
   } else if (process.env.NODE_ENV === "production") {
     throw new Error("Seed niet uitvoeren in productie.");
@@ -45,6 +55,7 @@ async function main() {
   const maak = (email: string, naam: string, afkorting: string, rol: Rol) =>
     db.user.create({ data: { email, naam, afkorting, rol, wachtwoordHash } });
 
+  await maak(testaccount.email, testaccount.naam, testaccount.afkorting, testaccount.rol);
   const schoolleider = await maak("schoolleider@test.cals.nl", "Sanne Schoolleider", "SCL", "SCHOOLLEIDER");
   const roostermaker = await maak("roostermaker@test.cals.nl", "Rik Roostermaker", "RMK", "ROOSTERMAKER");
   const anna = await maak("anna@test.cals.nl", "Anna de Vries", "VRA", "MEDEWERKER");

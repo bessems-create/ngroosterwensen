@@ -31,6 +31,7 @@ Wachtwoord voor alle testgebruikers: `Roosterwens2026!`
 
 | Rol | E-mail | Situatie |
 | --- | --- | --- |
+| Schoolleider | test@test.cals.nl | Algemeen testaccount (zie *Testmodus*) |
 | Schoolleider | schoolleider@test.cals.nl | |
 | Roostermaker | roostermaker@test.cals.nl | |
 | Medewerker | anna@test.cals.nl | Ingediend, wacht op beoordeling |
@@ -39,6 +40,16 @@ Wachtwoord voor alle testgebruikers: `Roosterwens2026!`
 | Medewerker | dewi@test.cals.nl | Verwerkt |
 | Medewerker | eva@test.cals.nl | Concept, nog niet ingediend |
 | Medewerker | fleur@test.cals.nl | Nog niets ingevuld |
+
+### Testmodus: van rol wisselen en test-medewerkers aanmaken
+
+Wie met een testaccount (`@test.cals.nl`) is ingelogd, ziet bovenin een gele testbalk:
+
+- **Rol:** één klik naar Schoolleider, Roostermaker of Medewerker. Je komt dan in het testaccount met die rol (voor Schoolleider is dat `test@test.cals.nl`).
+- **Account:** kies een willekeurig testaccount uit de lijst en klik *Wissel*, bijvoorbeeld om als Bram of Chris te kijken.
+- **+ Nieuwe testmedewerker:** maakt een nieuw testaccount aan (standaard rol Medewerker, naam mag leeg blijven) met hetzelfde testwachtwoord, en logt er meteen mee in als je dat aangevinkt laat.
+
+Wisselen kan alleen vanuit een testaccount en alleen naar een ander actief testaccount; de server controleert dat bij elke actie. Echte gebruikers zien de balk nooit. De testmodus staat lokaal altijd aan en online alleen zolang `DEMO_GEGEVENS=ja`. Haal je die weg, dan verdwijnen de balk en de inloghint. `npm run demo-verwijderen` ruimt ook zelf aangemaakte test-medewerkers op.
 
 Echte gebruikers maak je aan met:
 
@@ -87,7 +98,7 @@ Eenmalig:
    - `SCHOOLJAAR` = `2026-2027` (optioneel, dit is de standaard)
 5. Ga naar **Deployments** en kies **Redeploy** (of push iets naar `main`).
 
-Bij elke deploy draait `npm run vercel-build`: eerst `prisma migrate deploy` (tabellen bijwerken), dan de demo-gegevens (alleen als `DEMO_GEGEVENS=ja` en de database nog leeg is; bestaande gegevens worden nooit gewist), dan `next build`. De functies draaien in Frankfurt (`vercel.json`), naast de database.
+Bij elke deploy draait `npm run vercel-build`: eerst `prisma migrate deploy` (tabellen bijwerken), dan de demo-gegevens (alleen als `DEMO_GEGEVENS=ja` en de database nog leeg is; bestaande gegevens worden nooit gewist, alleen `test@test.cals.nl` wordt toegevoegd als dat account nog ontbreekt), dan `next build`. De functies draaien in Frankfurt (`vercel.json`), naast de database.
 
 ### Van testgebruikers naar echte gebruikers
 
